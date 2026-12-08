@@ -155,20 +155,39 @@ try {
   assert.ok(extraction.report.totals.matched > 0, "Expect real Chromium Event Timing");
   assert.ok(extraction.report.totals.tasks > 0, "Expect a native long task during long proof");
   assert.ok(extraction.run.operations.every(row => row.receipt.nextFrame > row.receipt.firstFrame));
-  const setLimit = async value => {
+  assert.equal(extraction.report.capabilities["long-animation-frame"], true);
+  assert.ok(
+    extraction.report.rows.every(row => Number.isFinite(row.previewScript) && row.previewScript > 0),
+    "Expect browser-reported own preview-script execution on every edit"
+  );
+  assert.ok(extraction.report.totals.previewScript > 0, "Expect union preview-script budget evidence");
+  assert.ok(
+    extraction.report.rows.every(row => row.previewScripts.some(script => script.path === "/capture/frames.js")),
+    "Preview callback script attributed to capture/frames.js"
+  );
+  const setLimit = async (name, value) => {
     await evaluate(`(() => {
       const form = document.querySelector(".budget-form");
-      form.querySelector("[name=latency]").value = ${JSON.stringify(value)};
+      form.querySelector(${JSON.stringify(`[name=${name}]`)}).value = ${JSON.stringify(value)};
       form.requestSubmit();
     })()`);
   };
-  await setLimit(0);
+  await setLimit("latency", 0);
   const blocked = await evaluate('document.querySelector("#decision").dataset.status');
   assert.equal(blocked, "block");
   assert.ok(await evaluate('document.querySelector("#issue").disabled'));
-  await setLimit(60000);
+  await setLimit("latency", 60000);
   const relaxed = await evaluate('document.querySelector("#decision").dataset.status');
   assert.equal(relaxed, "pass");
+  await setLimit("previewScript", 0);
+  const previewBlocked = await evaluate('document.querySelector("#decision").dataset.status');
+  assert.equal(previewBlocked, "block");
+  const previewFinding = await evaluate('document.querySelector("#decision").textContent');
+  assert.match(previewFinding, /preview-script/i);
+  assert.ok(await evaluate('document.querySelector("#issue").disabled'));
+  await setLimit("previewScript", 60000);
+  const previewRelaxed = await evaluate('document.querySelector("#decision").dataset.status');
+  assert.equal(previewRelaxed, "pass");
   await click("#issue");
   await waitFor(async () => (await message()).includes("Issued revision 3"), "edition");
   const issued = await evaluate(`(async () => {
@@ -193,7 +212,14 @@ try {
   const evidence = {
     capturedAt: new Date().toISOString(), binary, version, origin: host.url, cpuThrottlingRate: 4,
     resources: resources.filter(row => row.path !== "/favicon.ico"), errors,
-    decisions: { zeroWritingLimit: blocked, relaxedWritingLimit: relaxed, afterFurtherEdit: "hold" },
+    decisions: {
+      zeroWritingLimit: blocked,
+      relaxedWritingLimit: relaxed,
+      zeroPreviewScriptLimit: previewBlocked,
+      previewFinding,
+      relaxedPreviewScriptLimit: previewRelaxed,
+      afterFurtherEdit: "hold"
+    },
     download, issued, ...extraction
   };
   const out = resolve(process.env.INPUTSPAN_EVIDENCE ?? join(scratch, "browser-evidence.json"));

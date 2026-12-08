@@ -110,3 +110,19 @@ export function distribution(values) {
     max: percentile(observed, 1)
   };
 }
+
+// Preview-script accounting builds on the same intersection/union primitives.
+export {
+  isOwnPreviewScript,
+  isPreviewScript,
+  matchPreviewScript,
+  isPreviewScriptRecord,
+  partitionPreviewScripts,
+  partitionPreviewScript,
+  attributePreviewScripts,
+  chargePreviewScripts,
+  previewScriptBudget,
+  previewBudget,
+  measurePreviewScripts,
+  previewScriptCharges
+} from "./preview-script.js";

@@ -1,4 +1,5 @@
 import { commandInfo } from "../editor/commands.js";
+import { isOwnPreviewScript } from "../attribution/preview-script.js";
 import { dataTable, definition, element, labelControl, ms, optionsFor, button } from "./dom.js";
 
 function auditCounts(report) {
@@ -11,7 +12,9 @@ function auditCounts(report) {
     ["Long animation frames", totals.animations],
     ["Exclusive task time", ms(totals.exclusive)],
     ["Shared task time", ms(totals.shared)],
-    ["Outside edit windows", ms(totals.unclaimed)]
+    ["Outside edit windows", ms(totals.unclaimed)],
+    ["Own preview scripts", totals.previewScripts ?? 0],
+    ["Preview script time (union)", ms(totals.previewScript)]
   ]);
 }
 
@@ -45,6 +48,25 @@ function eventDetails(row) {
   ]);
 }
 
+function previewScriptTable(row) {
+  if (!row.previewScripts?.length) {
+    return null;
+  }
+  const table = dataTable(
+    ["Preview script", "Local path", "Reported start", "Script duration", "Charged in window"],
+    row.previewScripts.map(script => [
+      script.functionName || script.invoker || "Unnamed",
+      script.path ?? "Unattributed",
+      ms(script.start),
+      ms(script.duration),
+      ms(script.charged)
+    ]),
+    "Own body-preview script evidence · " + ms(row.previewScript) +
+      " charged after clipping and unioning overlaps"
+  );
+  return table;
+}
+
 function operationDetails(row, op) {
   const card = element("section", { className: "inspection" });
   card.append(
@@ -56,7 +78,8 @@ function operationDetails(row, op) {
       ["Target block", row.target],
       ["Changed blocks", row.touched.join(", ")],
       ["Revision", op.before + " → " + op.after],
-      ["Result", op.receipt?.status ?? "No preview receipt"]
+      ["Result", op.receipt?.status ?? "No preview receipt"],
+      ["Preview script budget use", ms(row.previewScript)]
     ]),
     phaseTable(row),
     element("h4", { text: "Browser event" }),
@@ -67,6 +90,10 @@ function operationDetails(row, op) {
       row.animations.map(frame => [ms(frame.start), ms(frame.overlap), ms(frame.blocking), frame.scripts]),
       "Long animation frames overlapping this edit"
     ));
+  }
+  const previewTable = previewScriptTable(row);
+  if (previewTable) {
+    card.append(element("h4", { text: "Own preview script execution" }), previewTable);
   }
   return card;
 }
@@ -95,6 +122,7 @@ function describeNative(record) {
       record.containers.map(item => [item.relation, item.kind, item.id]));
   }
   const scripts = record.scripts.map(script => [
+    isOwnPreviewScript(script) ? "● Own preview" : "—",
     script.functionName || script.invoker || "Unnamed",
     script.path ?? "Unattributed",
     ms(script.start),
@@ -107,7 +135,7 @@ function describeNative(record) {
       ["Render starts", ms(record.renderStart)],
       ["Style/layout starts", ms(record.styleAndLayoutStart)]
     ]),
-    dataTable(["Function / invoker", "Local script", "Start", "Duration", "Forced layout"], scripts)
+    dataTable(["Budget script", "Function / invoker", "Local script", "Start", "Duration", "Forced layout"], scripts)
   );
 }
 
@@ -224,10 +252,11 @@ export class EvidencePane {
       ms(row.elapsed),
       ms(row.exclusive),
       ms(row.shared),
+      ms(row.previewScript),
       row.complete ? "Confirmed" : "Incomplete"
     ]);
     this.#list.replaceChildren(
-      dataTable(["Edit", "Owner", "Result", "Exclusive", "Shared", "Evidence"], data),
+      dataTable(["Edit", "Owner", "Result", "Exclusive", "Shared", "Preview script", "Evidence"], data),
       this.#pages(this.#page, rows.length, next => {
         this.#page = next;
         this.#renderEdits();

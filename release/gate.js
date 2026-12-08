@@ -17,10 +17,12 @@ function inspectOwner(owner, limits, summary) {
   if (!summary) {
     return results;
   }
+  const previewPeak = summary.previewScript?.max ?? summary.preview?.max ?? null;
   const measures = {
     latency: summary.latency.p95,
     exclusive: summary.exclusive.max,
-    shared: summary.shared.max
+    shared: summary.shared.max,
+    previewScript: previewPeak
   };
   for (const [metric, observed] of Object.entries(measures)) {
     if (observed !== null && observed > limits[metric]) {
@@ -53,6 +55,11 @@ export function evaluateBudget(report, input, document) {
     if (!report.capabilities.longtask || !report.capabilities.event) {
       reasons.push(reason("hold", "missing-observer"));
     }
+    if (!report.capabilities?.["long-animation-frame"]) {
+      reasons.push(reason("hold", "missing-preview-evidence", {
+        evidence: "long-animation-frame-scripts"
+      }));
+    }
     if (!report.rows.length) {
       reasons.push(reason("hold", "empty-recording"));
     }
@@ -77,13 +84,22 @@ export function evaluateBudget(report, input, document) {
   };
 }
 
+const metricLabels = {
+  latency: "latency",
+  exclusive: "exclusive task peak",
+  shared: "shared task peak",
+  previewScript: "own preview-script peak"
+};
+
 export function explainReason(item) {
   switch (item.code) {
     case "sample-count":
       return item.owner + " needs " + item.limit + " completed edits; found " + item.observed;
-    case "over-budget":
-      return item.owner + " " + item.metric + " " + item.observed.toFixed(1) +
+    case "over-budget": {
+      const metric = metricLabels[item.metric] ?? item.metric;
+      return item.owner + " " + metric + " " + item.observed.toFixed(1) +
         " ms exceeds " + item.limit + " ms";
+    }
     case "lost-records":
       return item.observed + " evidence entries were dropped";
     case "unconfirmed-edit":
@@ -94,6 +110,9 @@ export function explainReason(item) {
       return "Finish recording before issuing an edition";
     case "missing-observer":
       return "This recording lacks native event or long-task observation";
+    case "missing-preview-evidence":
+      return "This browser does not report Long Animation Frame script execution; " +
+        "record the edit in a Chromium browser to backfill the preview-script budget";
     case "empty-recording":
       return "The recording contains no manuscript changes";
     case "no-recording":

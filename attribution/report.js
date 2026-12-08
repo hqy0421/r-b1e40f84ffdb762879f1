@@ -1,5 +1,7 @@
 import { bindEvents, nativePhases, previewPhases } from "./events.js";
 import { distribution, intersect, partitionTasks } from "./intervals.js";
+import { partitionPreviewScripts } from "./preview-script.js";
+import { isOwnPreviewScript } from "./preview-scripts.js";
 
 export function ownerSummary(rows) {
   const groups = new Map();
@@ -20,6 +22,8 @@ export function ownerSummary(rows) {
       handler: distribution(items.map(item => item.handler)),
       exclusive: distribution(items.map(item => item.exclusive)),
       shared: distribution(items.map(item => item.shared)),
+      previewScript: distribution(items.map(item => item.previewScript)),
+      preview: distribution(items.map(item => item.previewScript)),
       matched: items.filter(item => item.native !== null).length
     });
   }
@@ -61,9 +65,13 @@ export function analyseCapture(run) {
     .filter(Boolean);
   const cost = partitionTasks(tasks, windows);
   const animations = run.native.filter(row => row.type === "long-animation-frame");
+  const previewCost = partitionPreviewScripts(animations, windows, {
+    match: isOwnPreviewScript
+  });
   const rows = run.operations.map((op, index) => {
     const phases = previewPhases(op);
     const account = cost.accounts.get(op.id);
+    const previewScript = previewCost.accounts.get(op.id) ?? 0;
     return {
       id: op.id,
       owner: op.owner,
@@ -78,6 +86,9 @@ export function analyseCapture(run) {
       handler: phases.handler,
       exclusive: account.exclusive,
       shared: account.shared,
+      previewScript,
+      preview: previewScript,
+      previewScripts: previewCost.details.get(op.id) ?? [],
       phases,
       native: nativePhases(bindings.byOperation.get(op.id)),
       animations: animationLinks(windows[index], animations)
@@ -102,7 +113,9 @@ export function analyseCapture(run) {
       animations: animations.length,
       exclusive: cost.exclusive,
       shared: cost.shared,
-      unclaimed: cost.unclaimed
+      unclaimed: cost.unclaimed,
+      previewScript: previewCost.total,
+      previewScripts: previewCost.evidence.length
     }
   };
 }

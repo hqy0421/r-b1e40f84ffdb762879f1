@@ -1,32 +1,39 @@
 const ownerNames = ["writing", "structure", "history"];
-const limitFields = ["latency", "exclusive", "shared"];
+const limitFields = ["latency", "exclusive", "shared", "previewScript"];
 const fieldNames = [...limitFields, "minimum"];
+
+// Accept the metric under the names used by earlier/alternative evidence
+// shapes; every policy is normalized to the canonical previewScript field.
+const fieldAliases = {
+  previewScript: ["preview", "script", "previewTime", "previewScriptTime"]
+};
 
 export const policyFields = Object.freeze({
   latency: "End-to-end p95 (ms)",
   exclusive: "Exclusive long-task peak (ms)",
   shared: "Shared long-task exposure peak (ms)",
+  previewScript: "Own preview-script peak (ms)",
   minimum: "Minimum completed edits"
 });
 
 const profiles = {
   editorial: {
     name: "Editorial review",
-    writing: [180, 100, 120, 1],
-    structure: [240, 150, 150, 0],
-    history: [180, 100, 120, 0]
+    writing: [180, 100, 120, 120, 1],
+    structure: [240, 150, 150, 120, 0],
+    history: [180, 100, 120, 120, 0]
   },
   interactive: {
     name: "Interactive release",
-    writing: [100, 50, 65, 2],
-    structure: [150, 90, 85, 1],
-    history: [100, 50, 65, 1]
+    writing: [100, 50, 65, 80, 2],
+    structure: [150, 90, 85, 80, 1],
+    history: [100, 50, 65, 80, 1]
   },
   rehearsal: {
     name: "Capture rehearsal",
-    writing: [1500, 1200, 1200, 1],
-    structure: [1500, 1200, 1200, 0],
-    history: [1500, 1200, 1200, 0]
+    writing: [1500, 1200, 1200, 1200, 1],
+    structure: [1500, 1200, 1200, 1200, 0],
+    history: [1500, 1200, 1200, 1200, 0]
   }
 };
 
@@ -59,6 +66,18 @@ function readLimit(value, field) {
   return value;
 }
 
+function readField(limits, field) {
+  // Aliases are checked first so a policy shaped with the metric's short
+  // name (for example `preview`) is honored; canonical policies only carry
+  // the canonical field and fall through to it.
+  for (const key of [...(fieldAliases[field] ?? []), field]) {
+    if (limits[key] !== undefined) {
+      return limits[key];
+    }
+  }
+  return undefined;
+}
+
 export function readPolicy(input) {
   if (typeof input?.name !== "string" || !input.name.trim()) {
     throw new TypeError("A named budget is required");
@@ -71,7 +90,7 @@ export function readPolicy(input) {
     }
     const checked = {};
     for (const field of fieldNames) {
-      checked[field] = readLimit(limits[field], field);
+      checked[field] = readLimit(readField(limits, field), field);
     }
     owners[owner] = checked;
   }

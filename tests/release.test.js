@@ -19,7 +19,7 @@ function sealed(elapsed = 40) {
   return {
     version: 1, id: "measurement-" + elapsed, label: "Proof", state: "sealed", documentId: "field-notes",
     firstRevision: 0, lastRevision: 1, origin: 100, start: 10, end: 155,
-    capabilities: { event: true, longtask: true }, omittedNative: 0, omittedEdits: 0, dropped: {},
+    capabilities: { event: true, longtask: true, "long-animation-frame": true }, omittedNative: 0, omittedEdits: 0, dropped: {},
     native: [],
     operations: [{
       id: 1, run: "measurement-" + elapsed, kind: "replace", owner: "writing", target: "arrival",

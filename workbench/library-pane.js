@@ -21,7 +21,8 @@ function compareCard(saved, live, document) {
     ms(row.latency.after),
     signed(row.latency.change),
     signed(row.exclusive.change),
-    signed(row.shared.change)
+    signed(row.shared.change),
+    signed(row.previewScript?.change)
   ]);
   const card = element("section", { className: "inspection" },
     element("h3", { text: "Reference against current recording" }),
@@ -30,7 +31,7 @@ function compareCard(saved, live, document) {
         ? "Same manuscript · " + draftChanges.length + " changed blocks"
         : "Different manuscripts"
     }),
-    dataTable(["Owner", "Edits", "Ref p95", "Current p95", "Difference", "Exclusive Δ", "Shared Δ"], rows)
+    dataTable(["Owner", "Edits", "Ref p95", "Current p95", "Difference", "Exclusive Δ", "Shared Δ", "Preview Δ"], rows)
   );
   const mix = [];
   for (const row of comparison.changes) {

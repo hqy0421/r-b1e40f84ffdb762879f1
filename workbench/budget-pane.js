@@ -105,10 +105,11 @@ export class BudgetPane {
       summary.complete + " / " + summary.count,
       ms(summary.latency.p95),
       ms(summary.exclusive.max),
-      ms(summary.shared.max)
+      ms(summary.shared.max),
+      ms(summary.previewScript?.max ?? summary.preview?.max)
     ]);
     this.#observed.replaceChildren(dataTable(
-      ["Owner", "Confirmed", "Result p95", "Peak exclusive", "Peak shared"], rows
+      ["Owner", "Confirmed", "Result p95", "Peak exclusive", "Peak shared", "Preview script"], rows
     ));
     this.#issue.disabled = locked || decision.status !== "pass";
     this.#profile.disabled = locked;

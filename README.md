@@ -22,6 +22,12 @@ Open http://127.0.0.1:4173 in Chrome or Edge. The server listens only on the loc
 4. Open **Adjust owner limits** and lower the writing result limit to zero. The budget blocks issuance. Restore a higher limit and choose **Issue edition** to download the current version and its approval. An additional edit makes the old evidence stale.
 5. Open a recording from **Local archive** to download the evidence or compare it with a second completed recording. The archive is held in IndexedDB for the loopback origin.
 
+## Preview-script execution budget
+
+Each owner policy also carries an **Own preview-script peak (ms)** limit. The measurement uses the script evidence reported by the Long Animation Frames API (`PerformanceScriptTiming`): the app's own body-preview pipeline is the `requestAnimationFrame` callback in `capture/frames.js` that runs `ManuscriptPreview.apply` (the renderer lives in `workbench/preview.js`). Other scripts in the same frame — editor input handlers, toolbar clicks — and the frame's render/style/layout time never count against this limit.
+
+For every edit window the matching script intervals are clipped to that window (time outside the window is not charged) and overlapping or duplicate intervals are merged into a union, so repeated coverage is counted once. The owner metric is the largest charged preview-script time across that owner's confirmed edits; the evidence pane lists every contributing script with its clipped amount, and the audit totals report the union across all windows. If the browser does not support Long Animation Frame script evidence, the decision stays on **hold** so the recording can be backfilled in a Chromium browser. A capable browser that reports no qualifying long frame (or no matching preview script) measures zero and can pass a zero limit.
+
 ## Run the native checks
 
 ```powershell
